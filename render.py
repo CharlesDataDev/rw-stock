@@ -12,6 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 # ---------- settings ----------
 OWNER = os.environ.get("OWNER_NAME", "luslec")
 DISCOUNT = float(os.environ.get("DIRECT_DISCOUNT", "0.05"))   # 5% off for buying direct
+RENT_RATE = float(os.environ.get("RENT_RATE", "0.0015"))      # daily rental fee, share of list price
+RENT_MIN = int(os.environ.get("RENT_MIN", "150000"))          # minimum daily rental fee
 SLOTS = int(os.environ.get("IMAGE_SLOTS", "10"))              # number of image files in the post
 W = 552                       # width as shown on the forum
 S = 2                         # render at 2x for sharp text
@@ -28,6 +30,7 @@ FG = (231, 233, 237)
 MUTED = (150, 157, 171)
 GREEN = (92, 201, 138)
 ACCENT = (217, 164, 65)
+BLUE = (110, 170, 245)
 RARITY = {
     "yellow": ((38, 38, 38), (88, 86, 30)),
     "orange": ((38, 38, 38), (110, 58, 18)),
@@ -60,10 +63,15 @@ F_NAME = font(SEMI, 14.5)
 F_SMALL = font(REG, 11.5)
 F_STRIKE = font(REG, 11)
 F_PRICE = font(SEMI, 15.5)
+F_RENT = font(SEMI, 11)
 
 
 def money(n):
     return "$" + f"{int(round(n)):,}"
+
+
+def rent_fee(price):
+    return max(RENT_MIN, int(round(price * RENT_RATE, -3)))
 
 
 def get_json(url):
@@ -135,7 +143,7 @@ class Header:
 
     def draw(self, im, d, y):
         d.text((16 * S, (y + 12) * S), f"{OWNER}'s RW stock", font=F_TITLE, fill=FG)
-        sub = f"{self.count} items  ·  green = {int(DISCOUNT * 100)}% off when you trade with me direct  ·  updated {self.updated}"
+        sub = f"{self.count} items  ·  green = {int(DISCOUNT * 100)}% off direct  ·  blue = rent per day  ·  updated {self.updated}"
         d.text((16 * S, (y + 42) * S), clip(d, sub, F_SUB, (W - 32) * S), font=F_SUB, fill=MUTED)
 
 
@@ -179,11 +187,14 @@ class Row:
         right = (W - 16) * S
         s1, s2 = money(price), money(direct)
         w1 = text_w(d, s1, F_STRIKE)
-        d.text((right - w1, (y + 15) * S), s1, font=F_STRIKE, fill=MUTED)
-        d.line([(right - w1, (y + 22) * S), (right, (y + 22) * S)], fill=MUTED, width=S)
+        d.text((right - w1, (y + 10) * S), s1, font=F_STRIKE, fill=MUTED)
+        d.line([(right - w1, (y + 17) * S), (right, (y + 17) * S)], fill=MUTED, width=S)
         w2 = text_w(d, s2, F_PRICE)
-        d.text((right - w2, (y + 32) * S), s2, font=F_PRICE, fill=GREEN)
-        pw = max(w1, w2) / S
+        d.text((right - w2, (y + 26) * S), s2, font=F_PRICE, fill=GREEN)
+        s3 = f"Rent {money(rent_fee(price))}/day"
+        w3 = text_w(d, s3, F_RENT)
+        d.text((right - w3, (y + 47) * S), s3, font=F_RENT, fill=BLUE)
+        pw = max(w1, w2, w3) / S
         # text block
         lx = tx + tw + 12
         maxw = (W - 16 - pw - 14 - lx) * S
